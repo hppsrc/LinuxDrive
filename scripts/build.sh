@@ -8,8 +8,8 @@ if [ "$1" = "clean" ]; then
     rm -rf build
     rm -rf bin
     rm -rf out
-    exit 0
 	echo "=== DONE ==="
+    exit 0
 fi
 
 case "$1" in

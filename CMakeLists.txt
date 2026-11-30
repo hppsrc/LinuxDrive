@@ -8,6 +8,9 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(OUT_SUFFIX "" CACHE STRING "Sufijo de la carpeta de salida")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/out${OUT_SUFFIX}")
+option(USE_ASAN "Sanitizers en Debug" ON)
 
 find_package(CURL REQUIRED)
 find_package(SQLite3 REQUIRED)
@@ -29,11 +32,30 @@ target_link_libraries(linuxdrive PRIVATE
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(CMAKE_C_COMPILER "clang")
     message(STATUS "Debug mode")
-    target_compile_options(linuxdrive PRIVATE -fsanitize=address -g)
-    target_link_options(linuxdrive PRIVATE -fsanitize=address)
+	# Expanded by Sonnet 5.5 Low
+	target_compile_options(linuxdrive PRIVATE
+		-g -O1 -fno-omit-frame-pointer
+		-fsanitize=address,undefined -fno-sanitize-recover=all
+		-Wall -Wextra -Wpedantic
+		-Wshadow -Wconversion -Wsign-conversion
+		-Wformat=2 -Wformat-security
+		-Wnull-dereference -Wstrict-prototypes -Wmissing-prototypes
+		-Wcast-align -Wpointer-arith -Wvla -Wundef -Wimplicit-fallthrough
+	)
+	if (USE_ASAN)
+		target_compile_options(linuxdrive PRIVATE -fsanitize=address)
+		target_link_options(linuxdrive PRIVATE -fsanitize=address)
+	endif()
 else()
 	set(CMAKE_C_COMPILER "gcc")
     message(STATUS "Build mode")
+
+	# Expanded by Sonnet 5.5 Low
+	target_compile_options(linuxdrive PRIVATE
+		-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong
+		-fstack-clash-protection -fcf-protection -fPIE
+	)
+	target_link_options(linuxdrive PRIVATE -pie -Wl,-z,relro,-z,now)
 endif()
 
 message(STATUS "Using ${CMAKE_C_COMPILER} as compiler")
