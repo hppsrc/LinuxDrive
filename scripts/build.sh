@@ -13,14 +13,11 @@ if [ "$1" = "clean" ]; then
 fi
 
 case "$1" in
-    debug)	cmake -B build -DCMAKE_BUILD_TYPE=Debug ;;
+    d)	cmake -B build -DCMAKE_BUILD_TYPE=Debug ;;
     *)		cmake -B build -DCMAKE_BUILD_TYPE=Release ;;
 esac
 
 echo "=== BUILDING ==="
 VERBOSE=1 cmake --build build -j$(nproc)
-
-echo "=== RUNNING ==="
-./out/linuxdrive
 
 echo "=== DONE ==="

@@ -17,6 +17,10 @@ find_package(SQLite3 REQUIRED)
 
 add_executable(linuxdrive
     src/main.c
+    src/cli.c
+	src/run.c
+	src/utils/http.c
+	src/utils/log.c
 )
 
 target_include_directories(linuxdrive PRIVATE

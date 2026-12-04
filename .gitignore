@@ -3,3 +3,5 @@ build-*/
 Cmake/
 bin/
 out/
+temp/
+*.diff

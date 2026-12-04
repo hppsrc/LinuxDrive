@@ -1,41 +1,45 @@
 #include <curl/curl.h>
 #include <stdio.h>
 
-int main()
+#include "define.h"
+#include "cli.h"
+#include "log.h"
+
+int main(int argc, char *argv[])
 {
 
-	CURL *curl;
-	CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
+	return cli_handle_args(argc, argv);
 
-	if (result != CURLE_OK)
-		return (int)result;
+	// CURL *curl;
+	// CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
 
-	curl = curl_easy_init();
-	if (curl)
-	{
-		curl_easy_setopt(curl, CURLOPT_URL, "https://example.org");
-		curl_easy_setopt(curl, CURLOPT_CA_CACHE_TIMEOUT, 604800L);
+	// if (result != CURLE_OK)
+	// 	return (int)result;
 
-		result = curl_easy_perform(curl);
+	// curl = curl_easy_init();
+	// if (curl)
+	// {
+	// 	curl_easy_setopt(curl, CURLOPT_URL, "https://example.org");
+	// 	curl_easy_setopt(curl, CURLOPT_CA_CACHE_TIMEOUT, 604800L);
 
-		if (result != CURLE_OK)
-			fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(result));
+	// 	result = curl_easy_perform(curl);
 
-		char *ct;
-		int http_response;
+	// 	if (result != CURLE_OK)
+	// 		fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(result));
 
-		result = curl_easy_getinfo(curl, CURLINFO_HTTP_CODE, &http_response);
-		result = curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ct);
+	// 	char *ct;
+	// 	int http_response;
 
-		if ((result == CURLE_OK) && ct && http_response)
-			printf("\nCT: %s\nCODE:%i\n", ct, http_response);
+	// 	result = curl_easy_getinfo(curl, CURLINFO_HTTP_CODE, &http_response);
+	// 	result = curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ct);
 
-		curl_easy_cleanup(curl);
-	}
+	// 	if ((result == CURLE_OK) && ct && http_response)
+	// 		printf("\nCT: %s\nCODE:%i\n", ct, http_response);
 
-	curl_global_cleanup();
+	// 	curl_easy_cleanup(curl);
+	// }
 
-	return (int)result;
+	// curl_global_cleanup();
 
-	// return 0;
+	// return (int)result;
 }
