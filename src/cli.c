@@ -48,6 +48,7 @@ int cli_handle_args(int argc, char *argv[])
 
 	if (strcmp(argv[1], "auth") == 0)
 	{
+		// No --file argument
 		return run_handle_auth();
 	}
 

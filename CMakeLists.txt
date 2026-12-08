@@ -21,6 +21,8 @@ add_executable(linuxdrive
 	src/run.c
 	src/utils/http.c
 	src/utils/log.c
+	src/utils/file.c
+	libs/cJSON/cJSON.c
 )
 
 target_include_directories(linuxdrive PRIVATE
