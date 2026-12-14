@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
+#include <cjson/cJSON.h>
 
 #include "http.h"
 #include "log.h"
@@ -55,16 +56,27 @@ int run_handle_auth(void)
 
 	log_info("Credentials file found: %s", credentials_path);
 
-	// log_info("Handling authentication...");
-	// int client_socket = http_create_server_socket();
-	// if (client_socket < 0)
-	// {
-	// 	log_error("Failed to create client socket", errno);
-	// 	return -1;
-	// }
+	char *file_content = NULL;
+	size_t file_size = 0;
+	int result = file_read_file(credentials_path, &file_content, &file_size);
+	if (result != 0)
+	{
+		log_error("Error reading credentials file", errno);
+		return -1;
+	}
 
-	// log_info("Opening browser for authentication...");
-	// system("xdg-open http://www.google.com");
+	cJSON *json = cJSON_ParseWithLength(file_content, file_size);
+	// free asap or get grounded by asan :(
+	free(file_content);
+
+	char *CLIENT_ID = json->child->child->valuestring;
+	char *CLIENT_SECRET = json->child->child->next->next->next->next->next->valuestring;
+
+	// ? Are we crazy?
+	// log_info("client_id: %s", CLIENT_ID);
+	// log_info("client_secret: %s", CLIENT_SECRET);
+
+	cJSON_Delete(json);
 
 	return 0;
 }

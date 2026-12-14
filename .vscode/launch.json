@@ -6,7 +6,7 @@
 			"type": "lldb-dap",
 			"request": "launch",
 			"program": "${workspaceFolder}/out/linuxdrive",
-			"args": [],
+			"args": ["auth"],
 			"cwd": "${workspaceFolder}",
 			"preLaunchTask": "build: debug"
 		}
