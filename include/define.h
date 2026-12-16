@@ -5,6 +5,7 @@
 #define AUTHOR "Hppsrc"
 #define VERSION "0.1.0"
 #define LICENSE "GPLv3"
+#define LOCALHOST "http://127.0.0.1:9867"
 #define PORT 9867
 #define LINUXDRIVE_PATH "hppsrc/linuxdrive"
 

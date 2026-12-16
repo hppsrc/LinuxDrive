@@ -7,11 +7,10 @@
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
+#include <curl/curl.h>
 
 #include "define.h"
 #include "log.h"
-
-// int clientSocket = socket(AF_INET, SOCK_STREAM, 0);
 
 int http_create_server_socket(void)
 {
@@ -42,4 +41,28 @@ int http_create_server_socket(void)
 	}
 
 	return clientSocket;
+}
+
+int http_encode_url(const char str[], char **encoded_url)
+{
+	CURL *curl = curl_easy_init();
+	if (!curl)
+	{
+		log_error("Error initializing CURL", errno);
+		return -1;
+	}
+
+	char *output = curl_easy_escape(curl, str, 0);
+	if (!output)
+	{
+		log_error("Error encoding URL", errno);
+		curl_easy_cleanup(curl);
+		return -1;
+	}
+
+	*encoded_url = output;
+
+	curl_easy_cleanup(curl);
+
+	return 0;
 }

@@ -56,27 +56,48 @@ int run_handle_auth(void)
 
 	log_info("Credentials file found: %s", credentials_path);
 
+	// read json file
 	char *file_content = NULL;
 	size_t file_size = 0;
-	int result = file_read_file(credentials_path, &file_content, &file_size);
-	if (result != 0)
+	if (file_read_file(credentials_path, &file_content, &file_size) != 0)
 	{
 		log_error("Error reading credentials file", errno);
 		return -1;
 	}
 
 	cJSON *json = cJSON_ParseWithLength(file_content, file_size);
-	// free asap or get grounded by asan :(
+	// ! free asap or get grounded by asan :(
 	free(file_content);
 
+	// ! AI assisted by Claude sonnet 5.5 high
+	char url_constructor[1024];
+	char *redirect = NULL;
+	char *scope = NULL;
 	char *CLIENT_ID = json->child->child->valuestring;
 	char *CLIENT_SECRET = json->child->child->next->next->next->next->next->valuestring;
+
+	if (http_encode_url(LOCALHOST, &redirect) != 0 ||
+		http_encode_url("https://www.googleapis.com/auth/drive.readonly", &scope) != 0)
+	{
+		log_error("Error encoding URL", errno);
+		free(redirect);
+		cJSON_Delete(json);
+		return -1;
+	}
+
+	snprintf(url_constructor, sizeof(url_constructor),
+			 "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline",
+			 OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
+
+	log_info("%s", url_constructor);
+
+	free(redirect);
+	free(scope);
+	cJSON_Delete(json);
 
 	// ? Are we crazy?
 	// log_info("client_id: %s", CLIENT_ID);
 	// log_info("client_secret: %s", CLIENT_SECRET);
-
-	cJSON_Delete(json);
 
 	return 0;
 }

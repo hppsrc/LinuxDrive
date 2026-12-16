@@ -79,6 +79,10 @@ This README is a temporary notice until further development status, expected bet
 
 ---
 
+## Third-Party Libraries
+
+- [cJSON](https://github.com/DaveGamble/cJSON) by Dave Gamble — MIT License (vendored in `libs/cjson/`)
+
 ## License
 
 [GPL 3.0](LICENSE)
