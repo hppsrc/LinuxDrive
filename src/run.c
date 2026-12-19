@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/socket.h>
+#include <sys/types.h>
 #include <cjson/cJSON.h>
 
 #include "http.h"
@@ -73,8 +75,24 @@ int run_handle_auth(void)
 	char url_constructor[1024];
 	char *redirect = NULL;
 	char *scope = NULL;
-	char *CLIENT_ID = json->child->child->valuestring;
-	char *CLIENT_SECRET = json->child->child->next->next->next->next->next->valuestring;
+
+	// ? do this instead cause user like to broke everything
+	cJSON *INSTALLED_JSON = cJSON_GetObjectItemCaseSensitive(json, "installed");
+	cJSON *CLIENT_ID_JSON = cJSON_GetObjectItemCaseSensitive(INSTALLED_JSON, "client_id");
+	cJSON *CLIENT_SECRET_JSON = cJSON_GetObjectItemCaseSensitive(INSTALLED_JSON, "client_secret");
+
+	if (!cJSON_IsString(CLIENT_ID_JSON) || !cJSON_IsString(CLIENT_SECRET_JSON))
+	{
+		log_error("Error with credentials.json", 0);
+		cJSON_Delete(json);
+		return -1;
+	}
+
+	char *CLIENT_ID = CLIENT_ID_JSON->valuestring;
+	char *CLIENT_SECRET = CLIENT_SECRET_JSON->valuestring;
+
+	// char *CLIENT_ID = cJSON_GetObjectItemCaseSensitive(json, "client_id");
+	// char *CLIENT_SECRET = cJSON_GetObjectItemCaseSensitive(json, "client_secret");
 
 	if (http_encode_url(LOCALHOST, &redirect) != 0 ||
 		http_encode_url("https://www.googleapis.com/auth/drive.readonly", &scope) != 0)
@@ -85,19 +103,47 @@ int run_handle_auth(void)
 		return -1;
 	}
 
-	snprintf(url_constructor, sizeof(url_constructor),
-			 "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline",
-			 OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
+	snprintf(url_constructor, sizeof(url_constructor), "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline", OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
 
 	log_info("%s", url_constructor);
 
 	free(redirect);
 	free(scope);
-	cJSON_Delete(json);
 
-	// ? Are we crazy?
-	// log_info("client_id: %s", CLIENT_ID);
-	// log_info("client_secret: %s", CLIENT_SECRET);
+// ? Are we crazy?
+#ifdef DEBUG
+	log_info("client_id: %s", CLIENT_ID);
+	log_info("client_secret: %s", CLIENT_SECRET);
+#endif
+
+	//
+	int socket_result = http_create_server_socket();
+	if (socket_result < 0)
+	{
+		log_error("Error creating socket", errno);
+		return -1;
+	}
+
+	int accept_result = http_accept_socket(socket_result);
+	if (accept_result < 0)
+	{
+		log_error("Error accepting request", errno);
+		return -1;
+	}
+
+	// save response
+	char res[1024];
+	ssize_t size = recv(accept_result, res, sizeof(res) - 1, 0);
+	if (size <= 0)
+	{
+		log_error("Error reading response", errno);
+		return -1;
+	}
+	res[size] = '\0';
+
+	log_info("%s", res);
+
+	cJSON_Delete(json);
 
 	return 0;
 }

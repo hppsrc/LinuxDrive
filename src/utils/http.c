@@ -43,6 +43,46 @@ int http_create_server_socket(void)
 	return clientSocket;
 }
 
+// ! AI assited by Claude Sonnet 5.5 Low
+int http_accept_socket(int server_fd)
+{
+	struct sockaddr_in client_addr;
+	socklen_t client_len = sizeof(client_addr);
+
+	int client_fd;
+	do
+	{
+		client_fd = accept(server_fd, (struct sockaddr *)&client_addr, &client_len);
+	} while (client_fd < 0 && errno == EINTR);
+
+	if (client_fd < 0)
+	{
+		log_error("Error accepting request", errno);
+		return -1;
+	}
+
+	return client_fd;
+}
+
+int http_close_socket(int client_fd, int server_fd)
+{
+	int ret = 0;
+
+	if (close(client_fd) < 0)
+	{
+		log_error("Error closing client_fd", errno);
+		ret = -1;
+	}
+
+	if (close(server_fd) < 0)
+	{
+		log_error("Error closing server_fd", errno);
+		ret = -1;
+	}
+
+	return ret;
+}
+
 int http_encode_url(const char str[], char **encoded_url)
 {
 	CURL *curl = curl_easy_init();

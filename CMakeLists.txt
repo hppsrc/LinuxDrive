@@ -29,6 +29,10 @@ target_include_directories(linuxdrive PRIVATE
     include
 )
 
+target_compile_definitions(linuxdrive PRIVATE
+	$<$<CONFIG:Debug>:DEBUG>
+)
+
 target_link_libraries(linuxdrive PRIVATE
     CURL::libcurl
     SQLite3::SQLite3
