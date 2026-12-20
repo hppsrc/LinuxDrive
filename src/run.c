@@ -6,35 +6,38 @@
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+
 #include <cjson/cJSON.h>
 
 #include "http.h"
 #include "log.h"
 #include "file.h"
 #include "define.h"
+#include "system.h"
 
 int run_handle_auth(void)
 {
 
 	log_info("Looking for existing credentials...");
 
-	// find functtional env path
+	// find functional env path
+	// ! AI assited and improved by Gemini 4 Hydrogen High
 	char *xdg_home = getenv("XDG_CONFIG_HOME");
-	if (xdg_home == NULL)
-		log_error("XDG_CONFIG_HOME environment variable not set", errno);
+	if (xdg_home == NULL || xdg_home[0] == '\0')
+		log_warning_accent("Environment variable", "XDG_CONFIG_HOME", "is not set");
 	else
 		log_info("XDG_CONFIG_HOME: %s", xdg_home);
 
 	char *config_home = getenv("HOME");
-	if (config_home == NULL)
-		log_error("HOME environment variable not set", errno);
+	if (config_home == NULL || config_home[0] == '\0')
+		log_warning_accent("Environment variable", "HOME", "is not set");
 	else
 		log_info("HOME: %s", config_home);
 
-	char config_dir[256];
-	if (xdg_home != NULL)
-		snprintf(config_dir, sizeof(config_dir), "%s%s", xdg_home, LINUXDRIVE_PATH);
-	else if (config_home != NULL)
+	char config_dir[PATH_MAX];
+	if (xdg_home != NULL && xdg_home[0] != '\0')
+		snprintf(config_dir, sizeof(config_dir), "%s/%s", xdg_home, LINUXDRIVE_PATH);
+	else if (config_home != NULL && config_home[0] != '\0')
 		snprintf(config_dir, sizeof(config_dir), "%s/.config/%s", config_home, LINUXDRIVE_PATH);
 	else
 	{
@@ -45,7 +48,7 @@ int run_handle_auth(void)
 	// concat the path to the configuration directory
 	log_info("Configuration directory: %s", config_dir);
 
-	char credentials_path[256];
+	char credentials_path[PATH_MAX];
 	// TODO fix hard coded user0 path
 	// ? do some dinamic user path detection based on the config dir
 	snprintf(credentials_path, sizeof(credentials_path), "%s/user0/credentials.json", config_dir);
@@ -71,8 +74,8 @@ int run_handle_auth(void)
 	// ! free asap or get grounded by asan :(
 	free(file_content);
 
-	// ! AI assisted by Claude sonnet 5.5 high
-	char url_constructor[1024];
+	// ! AI assisted by Claude Sonnet 5.5 High
+	char final_url[PATH_MAX];
 	char *redirect = NULL;
 	char *scope = NULL;
 
@@ -91,9 +94,6 @@ int run_handle_auth(void)
 	char *CLIENT_ID = CLIENT_ID_JSON->valuestring;
 	char *CLIENT_SECRET = CLIENT_SECRET_JSON->valuestring;
 
-	// char *CLIENT_ID = cJSON_GetObjectItemCaseSensitive(json, "client_id");
-	// char *CLIENT_SECRET = cJSON_GetObjectItemCaseSensitive(json, "client_secret");
-
 	if (http_encode_url(LOCALHOST, &redirect) != 0 ||
 		http_encode_url("https://www.googleapis.com/auth/drive.readonly", &scope) != 0)
 	{
@@ -103,24 +103,24 @@ int run_handle_auth(void)
 		return -1;
 	}
 
-	snprintf(url_constructor, sizeof(url_constructor), "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline", OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
+	snprintf(final_url, sizeof(final_url), "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline", OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
 
-	log_info("%s", url_constructor);
+	log_info("Starting \"%s\" on browser", final_url);
+	system_open_url(final_url);
 
 	free(redirect);
 	free(scope);
 
-// ? Are we crazy?
-#ifdef DEBUG
-	log_info("client_id: %s", CLIENT_ID);
-	log_info("client_secret: %s", CLIENT_SECRET);
-#endif
+	// ? Are we crazy?
+	log_debug("client_id: %s", CLIENT_ID);
+	log_debug("client_secret: %s", CLIENT_SECRET);
 
-	//
+	// socket, create, accept, response
 	int socket_result = http_create_server_socket();
 	if (socket_result < 0)
 	{
 		log_error("Error creating socket", errno);
+		cJSON_Delete(json);
 		return -1;
 	}
 
@@ -128,11 +128,28 @@ int run_handle_auth(void)
 	if (accept_result < 0)
 	{
 		log_error("Error accepting request", errno);
+		cJSON_Delete(json);
 		return -1;
 	}
 
+	int response_result = http_show_response(accept_result);
+	if (response_result < 0)
+	{
+		log_error("Error seding request", errno);
+		cJSON_Delete(json);
+		return -1;
+	}
+
+	// int close_result = http_close_socket(accept_result, socket_result);
+	// if (close_result < 0)
+	// {
+	// 	log_error("Error closing request", errno);
+	// 	cJSON_Delete(json);
+	// 	return -1;
+	// }
+
 	// save response
-	char res[1024];
+	char res[HTTP_BUF_SIZE];
 	ssize_t size = recv(accept_result, res, sizeof(res) - 1, 0);
 	if (size <= 0)
 	{
@@ -141,7 +158,9 @@ int run_handle_auth(void)
 	}
 	res[size] = '\0';
 
-	log_info("%s", res);
+	// print response
+	log_debug(res);
+	log_success("Got server response");
 
 	cJSON_Delete(json);
 

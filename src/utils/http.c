@@ -64,6 +64,18 @@ int http_accept_socket(int server_fd)
 	return client_fd;
 }
 
+int http_show_response(int client_fd)
+{
+	const char *res = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<html><body><h1>Got it, you can close this tab now!</h1></body></html>";
+	int send_res = send(client_fd, res, strlen(res), 0);
+	if (send_res < 0)
+	{
+		log_error("Error showing response", errno);
+		return -1;
+	}
+	return 0;
+}
+
 int http_close_socket(int client_fd, int server_fd)
 {
 	int ret = 0;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# ! AI assisted
+# ! AI assisted by Gemini 4 Hydrogen High
 
 set -e
 
