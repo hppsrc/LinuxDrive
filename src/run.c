@@ -15,13 +15,13 @@
 #include "define.h"
 #include "system.h"
 
-int run_handle_auth(void)
+int run_handle_auth_no_file(void)
 {
 
 	log_info("Looking for existing credentials...");
 
 	// find functional env path
-	// ! AI assited and improved by Gemini 4 Hydrogen High
+	// ! AI assisted and improved by Gemini 4 Hydrogen High
 	char *xdg_home = getenv("XDG_CONFIG_HOME");
 	if (xdg_home == NULL || xdg_home[0] == '\0')
 		log_warning_accent("Environment variable", "XDG_CONFIG_HOME", "is not set");
@@ -61,6 +61,8 @@ int run_handle_auth(void)
 
 	log_info("Credentials file found: %s", credentials_path);
 
+	log_info("Waiting for user to allow access...");
+
 	// read json file
 	char *file_content = NULL;
 	size_t file_size = 0;
@@ -76,8 +78,8 @@ int run_handle_auth(void)
 
 	// ! AI assisted by Claude Sonnet 5.5 High
 	char final_url[PATH_MAX];
-	char *redirect = NULL;
-	char *scope = NULL;
+	char *REDIRECT_URI = NULL;
+	char *SCOPE = NULL;
 
 	// ? do this instead cause user like to broke everything
 	cJSON *INSTALLED_JSON = cJSON_GetObjectItemCaseSensitive(json, "installed");
@@ -94,22 +96,20 @@ int run_handle_auth(void)
 	char *CLIENT_ID = CLIENT_ID_JSON->valuestring;
 	char *CLIENT_SECRET = CLIENT_SECRET_JSON->valuestring;
 
-	if (http_encode_url(LOCALHOST, &redirect) != 0 ||
-		http_encode_url("https://www.googleapis.com/auth/drive.readonly", &scope) != 0)
+	if (http_encode_string(LOCALHOST, &REDIRECT_URI) != 0 ||
+		http_encode_string("https://www.googleapis.com/auth/drive.readonly", &SCOPE) != 0)
 	{
 		log_error("Error encoding URL", errno);
-		free(redirect);
+		free(REDIRECT_URI);
 		cJSON_Delete(json);
 		return -1;
 	}
 
-	snprintf(final_url, sizeof(final_url), "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline", OAUTH_AUTH_URL, CLIENT_ID, redirect, scope);
+	snprintf(final_url, sizeof(final_url), "%s?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&access_type=offline",
+			 ACCOUNT_AUTH_URL, CLIENT_ID, REDIRECT_URI, SCOPE);
 
-	log_info("Starting \"%s\" on browser", final_url);
+	log_debug("Starting \"%s\" on browser", final_url);
 	system_open_url(final_url);
-
-	free(redirect);
-	free(scope);
 
 	// ? Are we crazy?
 	log_debug("client_id: %s", CLIENT_ID);
@@ -159,10 +159,83 @@ int run_handle_auth(void)
 	res[size] = '\0';
 
 	// print response
-	log_debug(res);
-	log_success("Got server response");
+	log_debug("%s", res);
 
+	// ! AI assisted by Claude Sonnet 5.5 High
+	const char *start = strstr(res, "code=");
+	if (start == NULL)
+	{
+		log_warning("No authorization code in the response (login cancelled?)");
+		cJSON_Delete(json);
+		return -1;
+	}
+	start += strlen("code=");
+
+	// the value ends at '&', a space (end of the request line) or a line break
+	size_t len = strcspn(start, "& \r\n");
+
+	char CODE[512];
+	if (len == 0 || len >= sizeof(CODE))
+	{
+		log_warning("Invalid authorization code");
+		cJSON_Delete(json);
+		return -1;
+	}
+	memcpy(CODE, start, len);
+	CODE[len] = '\0';
+	log_debug("Login code is: %s", CODE);
+	log_success("Got server response.");
+
+	// send request for auth code
+	// ! AI assisted by Claude Sonnet 5.5
+	char *google_response = NULL;
+	char *CODE_ENC = NULL;
+	char *ID_ENC = NULL;
+	char *SECRET_ENC = NULL;
+
+	if (http_encode_string(CODE, &CODE_ENC) != 0 ||
+		http_encode_string(CLIENT_ID, &ID_ENC) != 0 ||
+		http_encode_string(CLIENT_SECRET, &SECRET_ENC) != 0)
+	{
+		log_error("Error encoding POST fields", errno);
+		free(CODE_ENC);
+		free(ID_ENC);
+		free(SECRET_ENC);
+		free(REDIRECT_URI);
+		cJSON_Delete(json);
+		return -1;
+	}
+
+	char body[PATH_MAX];
+	snprintf(body, sizeof(body),
+			 "code=%s&client_id=%s&client_secret=%s&redirect_uri=%s&grant_type=authorization_code",
+			 CODE_ENC, ID_ENC, SECRET_ENC, REDIRECT_URI);
+
+	long http_status = 0;
+	int post_result = http_curl_post(OAUTH2_AUTH_URL, body, &google_response, &http_status);
+	log_debug("POST sent, result: %d", post_result);
+	log_debug("Response: %s", google_response);
+	log_success("Access token granted.");
+
+	// TODO: this is a temporal way to save
+	// * use something like libsecret for secure saving
+	if (file_write_file(config_dir, "token.json", google_response) != 0)
+	{
+		log_error("Error saving token access", errno);
+		free(CODE_ENC);
+		free(ID_ENC);
+		free(SECRET_ENC);
+		free(REDIRECT_URI);
+		cJSON_Delete(json);
+		return -1;
+	}
+
+	free(CODE_ENC);
+	free(ID_ENC);
+	free(SECRET_ENC);
+	free(REDIRECT_URI);
+	free(SCOPE);
+	free(google_response);
 	cJSON_Delete(json);
-
 	return 0;
 }

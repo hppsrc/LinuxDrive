@@ -15,7 +15,8 @@
 // or use "auth" for manual configuration
 // or set $XDG_CONFIG_HOME/hppsrc/linuxdrive/user0/credentials.env as key=value pairs
 // required keys: APP_ID, APP_SECRET
-#define OAUTH_AUTH_URL "https://accounts.google.com/o/oauth2/v2/auth"
+#define ACCOUNT_AUTH_URL "https://accounts.google.com/o/oauth2/v2/auth"
+#define OAUTH2_AUTH_URL "https://oauth2.googleapis.com/token"
 #define APP_SECRET ""
 #define APP_ID ""
 

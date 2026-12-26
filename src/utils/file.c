@@ -5,6 +5,8 @@
 #include <sys/stat.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "define.h"
 #include "log.h"
@@ -74,6 +76,48 @@ int file_read_file(const char *file_path, char **buffer, size_t *size)
 	*buffer = tmp;
 	if (size != NULL)
 		*size = len;
+
+	return 0;
+}
+
+// * Mostly hand made
+// ! AI assisted by Gemini 4 Hydrogen High
+int file_write_file(const char *file_path, const char *file_name, const char *content)
+{
+	if (file_path == NULL || file_name == NULL || content == NULL)
+		return -1;
+
+	struct stat st = {0};
+	if (stat(file_path, &st) == -1)
+	{
+		if (mkdir(file_path, 0700) < 0)
+		{
+			log_error("Directory could not be created.", errno);
+			return -1;
+		}
+	}
+
+	char full_path[PATH_MAX];
+	snprintf(full_path, sizeof(full_path), "%s/%s", file_path, file_name);
+
+	int fd = open(full_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0)
+	{
+		log_error("File could not be created.", errno);
+		return -1;
+	}
+
+	FILE *fp = fdopen(fd, "w");
+	if (fp == NULL)
+	{
+		log_error("Error opening file stream.", errno);
+		close(fd);
+		return -1;
+	}
+
+	fputs(content, fp);
+	fputs("\n", fp);
+	fclose(fp);
 
 	return 0;
 }
